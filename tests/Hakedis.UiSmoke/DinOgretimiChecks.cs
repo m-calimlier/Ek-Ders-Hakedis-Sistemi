@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -42,8 +42,9 @@ internal static class DinOgretimiChecks
         window.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
         ((Button)window.FindName("CreatePersonalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         if(!File.Exists(model.Personal.LastOutputPath))throw new Exception("Din kişisel PDF oluşturulamadı.");
+        if(opened.Count!=1 || opened[0]!=model.Personal.OutputFolder)throw new Exception("Kişisel bordro sonrası klasör otomatik açılmadı.");
         ((Button)window.FindName("PersonalFolderButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        if(opened.Single()!=model.Personal.OutputFolder)throw new Exception("Din klasör düğmesi çalışmıyor.");
+        if(opened.Count!=2 || opened.Any(p=>p!=model.Personal.OutputFolder))throw new Exception("Din klasör düğmesi çalışmıyor.");
         capture(window,Path.Combine(output,"Din-Personal-1366.png"));
         var workplace=new SgkWorkplace("12345678901234567890120000","TEST KURUM","TEST ADRES","13","00000","İ","07");
         var editor=new SgkXmlEditor(record,new(workplace,[])){Confirmed=true};var xml=editor.Build();

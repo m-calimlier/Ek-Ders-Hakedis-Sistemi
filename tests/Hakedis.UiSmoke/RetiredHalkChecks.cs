@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -42,8 +42,9 @@ internal static class RetiredHalkChecks
         model.Navigate("Personal");model.Personal.Month=9;model.Personal.SelectedModule=model.Personal.Modules.Single(m=>m.Id==module);
         ((DataGrid)window.FindName("PersonalTeachersGrid")).SelectedItem=model.Personal.Teachers.Single();Idle(window);
         ((Button)window.FindName("CreatePersonalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if(opened.Count!=1 || opened[0]!=model.Personal.OutputFolder)throw new Exception("Kişisel bordro sonrası klasör otomatik açılmadı.");
         ((Button)window.FindName("PersonalFolderButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        if(!File.Exists(model.Personal.LastOutputPath) || opened.Single()!=model.Personal.OutputFolder)throw new Exception("Usta kişisel bordro/klasör akışı hatalı.");
+        if(!File.Exists(model.Personal.LastOutputPath) || opened.Count!=2 || opened.Any(p=>p!=model.Personal.OutputFolder))throw new Exception("Usta kişisel bordro/klasör akışı hatalı.");
         var store=new SgkXmlStore(root);var workplace=new SgkWorkplace("12345678901234567890197000","TEST KURUM","TEST ADRES","13","00000","A","07");
         store.Save(ModuleId.HalkEgitimUstaOgretici,new(workplace,[]));if(store.Read(ModuleId.TemelEgitim).Workplace.RegistrationNumber!="")throw new Exception("Usta profili öğretmen SGK profilini değiştirdi.");
         var settings=store.Read(module);if(settings.Workplace.DocumentType!="02")throw new Exception("Emekli belge türü 02 değil.");

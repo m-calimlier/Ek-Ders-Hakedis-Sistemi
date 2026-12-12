@@ -1,4 +1,4 @@
-using Hakedis.Contracts;
+﻿using Hakedis.Contracts;
 using Hakedis.TemelEgitim.Core;
 
 namespace Hakedis.Tests;
@@ -66,7 +66,7 @@ public class PayrollTests
     [Theory]
     [InlineData(ModuleId.Ortaogretim)]
     [InlineData(ModuleId.MeslekiEgitim)] [InlineData(ModuleId.HalkEgitimUstaOgretici)]
-    public void Future_modules_never_fall_back_to_basic_education(ModuleId id)
+    public void Unregistered_modules_never_fall_back_to_basic_education(ModuleId id)
     {
         var registry = new ModuleRegistry([module]);
         Assert.Throws<NotSupportedException>(() => registry.Resolve<TeacherPayrollModule>(id));

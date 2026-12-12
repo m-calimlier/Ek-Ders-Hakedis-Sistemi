@@ -1,4 +1,4 @@
-using Hakedis.Contracts;
+﻿using Hakedis.Contracts;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -20,7 +20,14 @@ public sealed class TeacherDirectory
         this.path = Path.GetFullPath(path); this.module = module;
     }
     public IReadOnlyList<TeacherRecord> Read() => ReadAll().Where(t=>TeacherRouting.Modules(t).Contains(module)).Select(t=>TeacherRouting.Project(t,module)).ToArray();
-    public IReadOnlyList<TeacherRecord> ReadForPeriod(int year,int month)=>ReadAll().Where(t=>TeacherRouting.Included(t,module,year,month)).Select(t=>TeacherRouting.ProjectForPeriod(t,module,year,month)).ToArray();
+    public IReadOnlyList<TeacherRecord> ReadForPeriod(int year,int month)
+    {
+        var current=ReadAll();var historical=new TeacherPoolStore(Path.GetDirectoryName(path)!).History();
+        var first=new DateTime(year,month,1);
+        return current.Concat(historical.Where(t=>current.Any(c=>c.Id==t.Id && (t.StartDate is null || c.StartDate>t.StartDate) && first<c.StartDate)))
+            .Where(t=>TeacherRouting.Included(t,module,year,month)).GroupBy(t=>t.Id).Select(g=>g.OrderByDescending(t=>t.StartDate).First())
+            .Select(t=>TeacherRouting.ProjectForPeriod(t,module,year,month)).ToArray();
+    }
     public IReadOnlyList<TeacherRecord> ReadCanonical()=>ReadAll();
     private IReadOnlyList<TeacherRecord> ReadAll()
     {
@@ -76,8 +83,23 @@ public sealed class TeacherDirectory
             if(rows.Where(t=>t.IdentityNumber!="").GroupBy(t=>t.IdentityNumber).Any(g=>g.Count()>1))
                 throw new ArgumentException("Bu T.C. kimlik numarası zaten kayıtlı. Yeni kişi açmak yerine mevcut kartın okul/modül değişikliği alanını kullanın.");
         });
-    public TeacherRecord MoveModule(TeacherRecord expected,TeacherRecord replacement)
+    public string MonthlyTransferSummary(TeacherRecord teacher)
     {
+        var root=Path.GetDirectoryName(path)!;var store=new MonthlyPayrollStore(root);
+        if(!Directory.Exists(store.Folder(teacher.ModuleId)))return "Aktarılacak kayıtlı aylık saat bulunmuyor.";
+        var archives=new PaymentArchiveStore(root).ReadAll();var movable=new List<string>();var frozen=new List<string>();
+        foreach(var file in Directory.GetFiles(store.Folder(teacher.ModuleId),"????-??.json").Order())
+        {
+            var date=DateTime.ParseExact(Path.GetFileNameWithoutExtension(file),"yyyy-MM",System.Globalization.CultureInfo.InvariantCulture);
+            if(!store.Read(teacher.ModuleId,date.Year,date.Month).Entries.Any(e=>e.TeacherId==teacher.Id))continue;
+            var archived=archives.Any(a=>a.Document.Data.Year==date.Year && a.Document.Data.Month==date.Month && a.Document.Data.Rows.Any(r=>r.Teacher.Id==teacher.Id || teacher.IdentityNumber!="" && r.Teacher.IdentityNumber==teacher.IdentityNumber));
+            (archived?frozen:movable).Add(date.ToString("MM.yyyy"));
+        }
+        return "Aktarılabilir Aylar: "+(movable.Count==0?"Yok":string.Join(", ",movable))+". Bordrolu, Korunacak Aylar: "+(frozen.Count==0?"Yok":string.Join(", ",frozen))+".";
+    }
+    public TeacherRecord MoveModule(TeacherRecord expected,TeacherRecord replacement,bool moveMonthlyInputs=false)
+    {
+        if(moveMonthlyInputs)return new PayrollEditStore(path).MoveModule(expected,replacement);
         var next=Normalize(replacement);
         if(expected.ModuleId!=module || next.ModuleId==module || next.Id!=expected.Id ||
            expected.Assignments is not null || next.Assignments is not null)
@@ -114,8 +136,31 @@ public sealed class TeacherDirectory
             else rows[index] = Normalize(TeacherRouting.Canonicalize(rows[index],teacher));
         });
     }
+    public TeacherRecord Reactivate(TeacherRecord source,ModuleId destination,string school,DateTime start)
+    {
+        if(string.IsNullOrWhiteSpace(school))throw new ArgumentException("Yeni görev okulunu girin.");
+        var next=Normalize(source with {ModuleId=destination,School=school,StartDate=start.Date,EndDate=null,Assignments=null});
+        Mutate(rows=>
+        {
+            var existing=rows.SingleOrDefault(t=>t.Id==source.Id || source.IdentityNumber!="" && t.IdentityNumber==source.IdentityNumber);
+            if(existing is not null)
+            {
+                if(existing.EndDate is null)throw new InvalidOperationException("Öğretmen zaten güncel kayıtlarda. Önce mevcut görevin ayrılış tarihini kaydedin; eşzamanlı ikinci görev açılamaz.");
+                if(start.Date<=existing.EndDate.Value.Date)throw new ArgumentException("Yeni işe giriş tarihi önceki ayrılış tarihinden sonra olmalıdır.");
+                new TeacherPoolStore(Path.GetDirectoryName(path)!).Remember(existing);
+                next=Normalize(existing with {ModuleId=destination,School=school,StartDate=start.Date,EndDate=null,Assignments=null});rows[rows.IndexOf(existing)]=next;
+            }
+            else
+            {
+                if(source.EndDate.HasValue && start.Date<=source.EndDate.Value.Date || source.StartDate.HasValue && start.Date<=source.StartDate.Value.Date)
+                    throw new ArgumentException("Yeni işe giriş tarihi önceki görev tarihinden sonra olmalıdır.");
+                new TeacherPoolStore(Path.GetDirectoryName(path)!).Remember(source);rows.Add(next);
+            }
+        });return next;
+    }
     public IReadOnlyList<TeacherRecord> Delete(Guid id) => Mutate(rows =>
     {
+        var removed=rows.SingleOrDefault(t=>t.Id==id && TeacherRouting.Modules(t).Contains(module));if(removed is not null)new TeacherPoolStore(Path.GetDirectoryName(path)!).Remember(removed);
         if (rows.RemoveAll(t => t.Id == id && TeacherRouting.Modules(t).Contains(module)) == 0) throw new InvalidOperationException("Öğretmen kaydı bu modülde bulunamadı.");
     });
     private IReadOnlyList<TeacherRecord> Mutate(Action<List<TeacherRecord>> action)

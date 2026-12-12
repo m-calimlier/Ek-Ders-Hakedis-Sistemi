@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using Hakedis.Contracts;
 using Hakedis.Storage;
 
@@ -19,6 +19,8 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     public WorkspaceViewModel Workspace { get; } = new();
     public UiSettingsViewModel Settings {get;}
     private ModuleId activeModule = ModuleId.TemelEgitim;
+    public TeacherPoolViewModel Pool {get;}
+    public bool PoolVisible=>panel=="Pool";
     public TeacherListViewModel Teachers { get; }
     public TeacherRegistrationViewModel Registration { get; }
     public PeriodWorkspace Monthly { get; }
@@ -40,7 +42,7 @@ public sealed class ShellViewModel : INotifyPropertyChanged
         new Hakedis.Storage.PayrollEditStore(teacherPath).Recover();
         var root=System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(teacherPath))!;
         Settings=new(root);CommonConstants=new(root);RetiredConstants=new(root,ModuleId.HalkEgitimEmekliUstaOgretici);BankConstants=new(root);Outputs=new(root);Personal=new(root);archiveStore=new(root);
-        Teachers = new(teacherPath, activeModule); Registration = new(teacherPath, activeModule);
+        Pool=new(teacherPath);Teachers = new(teacherPath, activeModule); Registration = new(teacherPath, activeModule);
         registrationModule = listModule = Workspace.Modules.Single(m=>m.Id==activeModule);
         Monthly = new(teacherPath); Calculation = new(teacherPath);
         Monthly.RowChanged += SyncRow; Calculation.RowChanged += SyncRow;
@@ -98,9 +100,10 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     public bool ConstantsVisible => panel == "Constants";
     public bool PersonalVisible=>panel=="Personal";
     public bool SettingsVisible=>panel=="Settings";
-    public string Title => panel switch { "Settings"=>"Ayarlar", "Personal"=>"Kişisel Bordro", "Details" => "Kurum ve İmza Bilgileri", "Outputs" => "Çıktı", "Constants" => "Dönem sabitleri", "Calculation" => "Hakediş Hesapla", "Teachers" => "Öğretmen Listesi", _ => "Veri Girişi" };
+    public string Title => panel switch { "Pool"=>"Geçmiş Öğretmen Havuzu", "Settings"=>"Ayarlar", "Personal"=>"Kişisel Bordro", "Details" => "Kurum ve İmza Bilgileri", "Outputs" => "Çıktı", "Constants" => "Dönem sabitleri", "Calculation" => "Hakediş Hesapla", "Teachers" => "Öğretmen Listesi", _ => "Veri Girişi" };
     public string Subtitle => panel switch
     {
+        "Pool"=>"Geçmiş görevleri bulun; öğretmeni yeni modül, okul ve işe giriş tarihiyle güncel kayıtlara alın.",
         "Settings"=>"Ek Ders Hakediş Sistemi pencere boyutunu ekranınıza göre ayarlayın.",
         "Personal"=>"Modül ve dönemi seçin; kayıtlı hakedişten bir öğretmenin kişisel bordrosunu hazırlayın.",
         "Details" => "Çıktılarda kullanılacak kurum, banka ve imza bilgilerini düzenleyin.",
@@ -145,28 +148,37 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     }
     public void SaveListedTeacherEdit()
     {
-        if(Teachers.Selected is { } selected && Teachers.EditModule is { } target && target!=selected.ModuleId)
-            EnsureTeacherCanLeavePeriodLists(TeacherDirectory.Normalize(Teachers.Editor.ToRecord(target)));
+        if(Teachers.Selected is not null)
+            EnsureTeacherCanLeavePeriodLists(TeacherDirectory.Normalize(Teachers.Editor.ToRecord(Teachers.EditModule??Teachers.Module)));
         Teachers.Save();
         Monthly.RefreshTeachers();
         Calculation.RefreshTeachers();
     }
 
-    private void EnsureTeacherCanLeavePeriodLists(TeacherRecord preview)
+    private void EnsureTeacherCanLeavePeriodLists(TeacherRecord preview,TeacherRecord? editedFrom=null)
     {
         foreach(var workspace in new[]{Monthly,Calculation})
-            if(workspace.Rows.Any(r=>r.Teacher.Id==preview.Id && r.HasChanges) && !TeacherRouting.Included(preview,workspace.SelectedModule.Id,workspace.Year,workspace.Month))
-                throw new InvalidOperationException("Görev değişikliği bu öğretmeni mevcut dönem listesinden çıkarıyor. Önce aylık ders değişikliklerini kaydedin.");
+        {
+            var row=workspace.Rows.FirstOrDefault(r=>r.Teacher.Id==preview.Id);
+            if(row is null)continue;
+            var included=TeacherRouting.Included(preview,workspace.SelectedModule.Id,workspace.Year,workspace.Month);
+            if(row.HasChanges && !included)
+                throw new InvalidOperationException("Tarih veya görev değişikliği bu öğretmeni açık dönem listesinden çıkarıyor. Önce tablodaki değişiklikleri kaydedin veya geri alın, ardından öğretmen kartını yeniden açın.");
+            if(included)
+                _=row.MergeTeacher(TeacherRouting.ProjectForPeriod(preview,workspace.SelectedModule.Id,workspace.Year,workspace.Month),editedFrom);
+        }
     }
 
     public void SaveTeacherEdit()
     {
-        EnsureTeacherCanLeavePeriodLists(TeacherDirectory.Normalize(Registration.Editor.ToRecord(Registration.Module)));
+        var initial=Registration.InitialEditRecord;
+        EnsureTeacherCanLeavePeriodLists(TeacherDirectory.Normalize(Registration.Editor.ToRecord(Registration.Module)),initial);
         var saved=Registration.SaveEdit();Teachers.Reload();
         foreach(var workspace in new[]{Monthly,Calculation})
         {
-            if(TeacherRouting.Modules(saved).Contains(workspace.SelectedModule.Id))
-                workspace.Rows.FirstOrDefault(r=>r.Teacher.Id==saved.Id)?.RefreshTeacher(TeacherRouting.Project(saved,workspace.SelectedModule.Id),true);
+            if(TeacherRouting.Included(saved,workspace.SelectedModule.Id,workspace.Year,workspace.Month))
+                workspace.Rows.FirstOrDefault(row=>row.Teacher.Id==saved.Id)?.RefreshTeacher(
+                    TeacherRouting.ProjectForPeriod(saved,workspace.SelectedModule.Id,workspace.Year,workspace.Month),true,initial);
             workspace.RefreshTeachers();
         }
         if(teacher is not null)
@@ -195,13 +207,15 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     public void CancelTeacherEdit(){Registration.Reset();Navigate("Calculation");}
     public void Navigate(string destination)
     {
-        if (destination is not ("Settings" or "Entry" or "Calculation" or "Teachers" or "Constants" or "Outputs" or "Details" or "Personal")) throw new ArgumentException("Geçersiz panel.");
+        if (destination is not ("Pool" or "Settings" or "Entry" or "Calculation" or "Teachers" or "Constants" or "Outputs" or "Details" or "Personal")) throw new ArgumentException("Geçersiz panel.");
         if(Calculation.IsArchiveEditing && destination!="Calculation")throw new InvalidOperationException("Geçmiş düzenlemeyi Değiştir/Kaydet veya Vazgeç ile tamamlayın.");
         if(destination=="Outputs")Outputs.Reload();
         if(destination=="Personal")Personal.Reload();
+        if(destination=="Pool")Pool.Reload();
+        if(destination=="Teachers")Teachers.RefreshIfMonthChanged();
         if(Registration.IsEditingRecord && destination!="Entry")Registration.Reset();
         panel = destination;
-        foreach (var name in new[] { nameof(SettingsVisible),nameof(PersonalVisible),nameof(DetailsVisible),nameof(OutputsVisible),nameof(CanUseEntry),nameof(EntryVisible), nameof(CalculationVisible), nameof(TeachersVisible), nameof(ConstantsVisible), nameof(Title), nameof(Subtitle) })
+        foreach (var name in new[] { nameof(PoolVisible),nameof(SettingsVisible),nameof(PersonalVisible),nameof(DetailsVisible),nameof(OutputsVisible),nameof(CanUseEntry),nameof(EntryVisible), nameof(CalculationVisible), nameof(TeachersVisible), nameof(ConstantsVisible), nameof(Title), nameof(Subtitle) })
             PropertyChanged?.Invoke(this, new(name));
     }
     public void ClearCurrentWork()

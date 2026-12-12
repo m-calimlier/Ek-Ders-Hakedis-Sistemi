@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -87,7 +87,7 @@ internal static class LayoutSettingsChecks
             var metrics=(System.Windows.Controls.Primitives.UniformGrid)window.FindName("PaymentMetrics");
             metrics.BringIntoView();Idle(window);
             var cards=metrics.Children.OfType<HeaderedContentControl>().ToArray();PersonalPayrollChecks.VerifyMetricRegions(cards);
-            if(cards.Length!=4 || cards.Select(c=>c.Tag).Distinct().Count()!=4 || cards.Any(c=>Descendants<Image>(c).Count(i=>i.Width>=16 && Equals(i.Source,c.Tag))!=1))throw new Exception("Alt sırada dört ayrı simge alanı bulunamadı.");
+            if(cards.Length!=4 || cards.Select(c=>c.Tag).Distinct().Count()!=4 || cards.Any(c=>Descendants<Wpf.Ui.Controls.SymbolIcon>(c).Count(i=>Equals(i.Symbol,c.Tag))!=1))throw new Exception("Alt sırada dört ayrı simge alanı bulunamadı.");
             var metricPreview=(UserControl)PreviewSurface(window,size);
             var previewMetrics=(System.Windows.Controls.Primitives.UniformGrid)metricPreview.FindName("PaymentMetrics");
             previewMetrics.BringIntoView();metricPreview.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);metricPreview.UpdateLayout();

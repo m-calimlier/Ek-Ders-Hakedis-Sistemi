@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Hakedis.Contracts;
 
 namespace Hakedis.Storage;
@@ -34,9 +34,10 @@ public sealed class PayrollEditStore(string teacherPath)
         if(!File.Exists(Journal))return;
         BatchJournal journal;
         try{journal=JsonSerializer.Deserialize<BatchJournal>(File.ReadAllBytes(Journal))??throw new JsonException();
-            if(journal.Files is null || journal.Files.Length!=2 || journal.Files.Any(c=>c is null || string.IsNullOrWhiteSpace(c.Path) || c.After is null))throw new JsonException();}
+            if(journal.Files is null || journal.Files.Length<1 || journal.Files.Any(c=>c is null || string.IsNullOrWhiteSpace(c.Path) || c.After is null))throw new JsonException();}
         catch(JsonException ex){throw new InvalidDataException("Yarım kalan kayıt günlüğü okunamadı; dosyalar korunuyor.",ex);}
         var changes=journal.Files;
+        if(changes.Select(c=>Path.GetFullPath(c.Path)).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=changes.Length || changes.Count(c=>string.Equals(Path.GetFullPath(c.Path),catalog,StringComparison.OrdinalIgnoreCase))!=1)throw new InvalidDataException("İşlem günlüğünün dosyaları yineleniyor veya katalog eksik.");
         foreach(var c in changes)
         {
             var target=Path.GetFullPath(c.Path);
@@ -57,6 +58,51 @@ public sealed class PayrollEditStore(string teacherPath)
             File.Delete(Journal);
         }
         finally{foreach(var h in held)h.Dispose();}
+    }
+    public TeacherRecord MoveModule(TeacherRecord expected,TeacherRecord replacement)
+    {
+        using var global=Hold(Journal+".lock");RecoverCore();
+        using var teacherLock=Hold(catalog+".lock");
+        var live=new MonthlyPayrollStore(Root);
+        var periods=Directory.Exists(live.Folder(expected.ModuleId))
+            ?Directory.GetFiles(live.Folder(expected.ModuleId),"????-??.json").Select(p=>DateTime.ParseExact(Path.GetFileNameWithoutExtension(p),"yyyy-MM",System.Globalization.CultureInfo.InvariantCulture)).Order().ToArray():[];
+        var held=new List<FileStream>();
+        var stage=Path.Combine(Root,".hibrit-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(stage);
+        try
+        {
+            foreach(var period in periods)held.Add(Hold(Path.Combine(Root,"AylikKayitlar",$"bordro-kisiler-{period:yyyy-MM}.guard")));
+            var archives=new PaymentArchiveStore(Root).ReadAll();
+            var changes=new List<FileChange>();
+            var stagedCatalog=Path.Combine(stage,"ogretmenler.json");File.Copy(catalog,stagedCatalog);
+            var saved=new TeacherDirectory(stagedCatalog,expected.ModuleId).MoveModule(expected,replacement);
+            changes.Add(new(catalog,File.ReadAllBytes(catalog),File.ReadAllBytes(stagedCatalog)));
+            var staged=new MonthlyPayrollStore(stage);
+            foreach(var period in periods)
+            {
+                if(archives.Any(a=>a.Document.Data.Year==period.Year && a.Document.Data.Month==period.Month && a.Document.Data.Rows.Any(r=>r.Teacher.Id==expected.Id || expected.IdentityNumber!="" && r.Teacher.IdentityNumber==expected.IdentityNumber)))continue;
+                foreach(var module in new[]{expected.ModuleId,replacement.ModuleId}.Order())
+                {var path=live.FilePath(module,period.Year,period.Month);held.Add(Hold(path+".transaction.lock"));held.Add(Hold(path+".lock"));}
+                var source=live.Read(expected.ModuleId,period.Year,period.Month);
+                var input=source.Entries.SingleOrDefault(e=>e.TeacherId==expected.Id);if(input is null)continue;
+                var target=live.Read(replacement.ModuleId,period.Year,period.Month);
+                if(target.Entries.Any(e=>e.TeacherId==expected.Id))throw new InvalidOperationException($"{period:MM.yyyy} döneminde hedef modülde aylık kayıt var; aktarım iptal edildi.");
+                foreach(var item in new[]{(expected.ModuleId,source with {Entries=source.Entries.Where(e=>e.TeacherId!=expected.Id).ToArray()}),(replacement.ModuleId,target with {Entries=target.Entries.Append(input).ToArray()})})
+                {
+                    staged.Save(item.Item1,item.Item2);var path=live.FilePath(item.Item1,period.Year,period.Month);
+                    changes.Add(new(path,File.Exists(path)?File.ReadAllBytes(path):null,File.ReadAllBytes(staged.FilePath(item.Item1,period.Year,period.Month))));
+                }
+            }
+            AtomicWrite(Journal,JsonSerializer.SerializeToUtf8Bytes(new BatchJournal(false,changes.ToArray())),false);
+            try{foreach(var c in changes)AtomicWrite(c.Path,c.After,true);File.Delete(Journal);}
+            catch
+            {
+                AtomicWrite(Journal,JsonSerializer.SerializeToUtf8Bytes(new BatchJournal(true,changes.ToArray())),false);
+                foreach(var c in changes)if(c.Before is null){if(File.Exists(c.Path))File.Delete(c.Path);}else AtomicWrite(c.Path,c.Before,false);
+                File.Delete(Journal);throw;
+            }
+            return saved;
+        }
+        finally{foreach(var handle in held)handle.Dispose();var full=Path.GetFullPath(stage);if(full.StartsWith(Root+Path.DirectorySeparatorChar+".hibrit-",StringComparison.OrdinalIgnoreCase))Directory.Delete(full,true);}
     }
     public void Save(ModuleId module,int year,int month,IReadOnlyList<TeacherRecord> expected,
         IReadOnlyList<TeacherRecord> replacements,IReadOnlyList<MonthlyInput> inputs,PeriodValues constants,

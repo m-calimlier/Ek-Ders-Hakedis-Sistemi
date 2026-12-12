@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using Hakedis.Contracts;
 using Hakedis.Storage;
 
@@ -10,6 +10,7 @@ public sealed class TeacherRegistrationViewModel : INotifyPropertyChanged
     private TeacherDirectory directory;
     private readonly string path;
     private TeacherRecord? original;
+    public TeacherRecord? InitialEditRecord {get;private set;}
     public bool IsEditingRecord=>original is not null;
     public bool CanSwitchModule=>original?.Assignments is null;
     public bool HasDraft=>Editor.HasSchoolTransfer || new[]{Editor.FullName,Editor.IdentityNumber,Editor.Iban,Editor.School,Editor.OccupationCode}.Any(s=>!string.IsNullOrWhiteSpace(s)) || Editor.StartDate.HasValue || Editor.EndDate.HasValue;
@@ -17,7 +18,7 @@ public sealed class TeacherRegistrationViewModel : INotifyPropertyChanged
     public string CancelButtonText=>IsEditingRecord?"Vazgeç":"Formu Temizle";
     public void BeginEdit(TeacherRecord record,TeacherRecord source)
     {
-        SwitchModule(record.ModuleId);original=source;Editor=TeacherEditor.From(record);ShowStatus("Öğretmen bilgilerini düzenleyin; Kaydet veya Vazgeç düğmesini kullanın.");
+        SwitchModule(record.ModuleId);original=source;InitialEditRecord=record;Editor=TeacherEditor.From(record);Editor.MonthlyTransferSummary=directory.MonthlyTransferSummary(source);ShowStatus("Öğretmen bilgilerini düzenleyin; Kaydet veya Vazgeç düğmesini kullanın.");
     }
     public TeacherRecord SaveEdit()
     {
@@ -25,7 +26,7 @@ public sealed class TeacherRegistrationViewModel : INotifyPropertyChanged
         var replacement=Editor.ToRecord(Module);
         var saved=expected.ModuleId==Module
             ?directory.UpdateBatch([expected],[replacement]).Single(t=>t.Id==expected.Id)
-            :directory.MoveModule(expected,replacement);
+            :directory.MoveModule(expected,replacement,Editor.MoveMonthlyInputs);
         directory=new(path,Module);
         Reset();return saved;
     }
@@ -53,7 +54,7 @@ public sealed class TeacherRegistrationViewModel : INotifyPropertyChanged
         var rows = directory.Save(record); var saved = rows.Single(r => r.Id == record.Id);
         Editor = new(Module); ShowStatus($"{saved.FullName} öğretmen listesine kaydedildi."); return saved;
     }
-    public void Reset() { original=null;directory=new(path,Module);Editor = new(Module); ShowStatus("Yeni öğretmen kaydı için bilgiler temizlendi."); }
+    public void Reset() { original=null;InitialEditRecord=null;directory=new(path,Module);Editor = new(Module); ShowStatus("Yeni öğretmen kaydı için bilgiler temizlendi."); }
     public void ShowStatus(string message)
     {
         Status = message; PropertyChanged?.Invoke(this, new(nameof(Editor))); PropertyChanged?.Invoke(this, new(nameof(Status)));

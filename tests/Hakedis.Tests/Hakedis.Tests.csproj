@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -26,6 +26,7 @@
     <Compile Include="../../src/Hakedis.App/UiSettingsViewModel.cs" Link="UiSettingsViewModel.cs"/>
     <Compile Include="../../src/Hakedis.App/BillingChoiceViewModel.cs" Link="BillingChoiceViewModel.cs"/>
     <Compile Include="../../src/Hakedis.App/PaymentDetailsViewModel.cs" Link="PaymentDetailsViewModel.cs"/>
+    <Compile Include="../../src/Hakedis.App/TeacherPoolViewModel.cs" Link="TeacherPoolViewModel.cs"/>
     <Compile Include="../../src/Hakedis.App/OutputsViewModel.cs" Link="OutputsViewModel.cs"/>
     <Compile Include="../../src/Hakedis.App/PersonalPayrollViewModel.cs" Link="PersonalPayrollViewModel.cs"/>
     <Compile Include="../../src/Hakedis.App/SgkXmlEditor.cs" Link="SgkXmlEditor.cs"/>

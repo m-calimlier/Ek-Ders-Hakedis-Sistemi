@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Security.Cryptography;
 using Hakedis.Contracts;
 using Hakedis.TemelEgitim.Core;
@@ -56,6 +56,18 @@ public sealed class PaymentArchiveStore(string root)
         {
             if(ReadAll().Any(r=>r.Document.ModuleId==module && r.Document.Data.Year==year && r.Document.Data.Month==month))
                 throw new InvalidOperationException("Bu modül ve dönem için kayıtlı hakediş var. İkinci kayıt oluşturulamaz; Çıktı panelindeki Düzenle düğmesini kullanın.");
+            return guard;
+        }
+        catch{guard.Dispose();throw;}
+    }
+    public IDisposable BeginReplacingPeriod(ArchivedPayment original)
+    {
+        var guard=LockPeriod(original.Document.ModuleId,original.Document.Data.Year,original.Document.Data.Month);
+        try
+        {
+            var current=Read(original.Path);
+            if(current.Version!=original.Version || ReadAll().Count(a=>a.Document.ModuleId==original.Document.ModuleId && a.Document.Data.Year==original.Document.Data.Year && a.Document.Data.Month==original.Document.Data.Month)!=1)
+                throw new InvalidOperationException("Mevcut bordro değişmiş. Listeyi yenileyip yeniden karşılaştırın.");
             return guard;
         }
         catch{guard.Dispose();throw;}

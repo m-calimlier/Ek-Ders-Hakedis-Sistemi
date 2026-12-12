@@ -38,3 +38,9 @@ Kasa/
 *.edhskasa
 *.edhskasa.*
 *.kurtarma-anahtari.txt
+
+# Local analysis and WPF build intermediates
+.codex/
+graphify-out/
+AGENTS.md
+*_wpftmp.csproj

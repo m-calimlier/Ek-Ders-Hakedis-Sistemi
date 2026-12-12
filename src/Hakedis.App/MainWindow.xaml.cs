@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using Microsoft.Win32;
 
 namespace Hakedis.App;
@@ -43,7 +43,7 @@ public partial class MainWindow : Window
     {
         if(shell.Monthly.HasHybridChanges || shell.Calculation.HasHybridChanges || shell.Calculation.IsArchiveEditing ||
            shell.Registration.HasDraft || shell.Registration.IsEditingRecord || shell.CommonConstants.IsEditing || shell.RetiredConstants.IsEditing || shell.BankConstants.IsEditing ||
-           shell.Teachers.HasChanges || shell.Outputs.HasDetailsChanges)
+           shell.Teachers.HasPendingDrafts || shell.Outputs.HasDetailsChanges)
             e.Cancel=!ConfirmArchive("Kaydedilmemiş giriş veya tamamlanmamış düzenleme var.\nProgram kapatılırsa bu değişiklikler kaybolur; kayıtlı dosyalar korunur.\nYine de kapatılsın mı?","Kaydedilmemiş değişiklikler");
         base.OnClosing(e);
     }
@@ -119,12 +119,19 @@ public partial class MainWindow : Window
             RunPeriod(shell.Calculation,shell.ClearCurrentWork);
     }
     private void ReloadOutputs_Click(object sender,RoutedEventArgs e)=>shell.Outputs.Reload();
+    private void ActivateTeacher_Click(object sender,RoutedEventArgs e)=>RunTeacher(()=>
+    {
+        var pool=shell.Pool;
+        if(pool.Selected is null || pool.Destination is null || pool.StartDate is null || string.IsNullOrWhiteSpace(pool.School))throw new ArgumentException("Öğretmen, modül, okul ve işe giriş tarihi zorunludur.");
+        if(!ConfirmArchive($"{pool.Selected.FullName}\n{pool.Destination.DisplayName}\nOkul: {pool.School}\nİşe Giriş: {pool.StartDate:dd.MM.yyyy}\nYeni görev bu bilgilerle açılsın mı?","Yeni Görev Onayı"))return;
+        pool.Activate();shell.Teachers.Reload();shell.Monthly.RefreshTeachers();shell.Calculation.RefreshTeachers();Inform(pool.Status);
+    });
     private void ReloadPersonal_Click(object sender,RoutedEventArgs e)=>shell.Personal.Reload();
     private void CreatePersonal_Click(object sender,RoutedEventArgs e)=>RunPersonal(()=>
     {
         var source=shell.Personal.ReadSelection();var teacher=shell.Personal.SelectedTeacher!;
         var path=new PaymentReportService().ExportPersonal(source,teacher.Id,shell.Outputs.Details.Read(),personalOutputRoot);
-        shell.Personal.AcceptOutput(path);Inform("Kişisel bordro kaydedildi:\n"+path);
+        shell.Personal.AcceptOutput(path);Inform("Kişisel bordro kaydedildi:\n"+path);openFolder(System.IO.Path.GetDirectoryName(path)!);
     });
     private void OpenPersonalFolder_Click(object sender,RoutedEventArgs e)=>RunPersonal(()=>
     {
@@ -246,9 +253,17 @@ public partial class MainWindow : Window
             {
                 if(!ChooseBilling(row)){shell.Calculation.ShowError("Ödeme tercihi yapılmadı; hakediş oluşturulmadı.");return;}
             }
-            shell.Calculation.CreatePayment();
-            const string message="İşlem başarılı. Hakediş oluşturuldu ve kaydedildi.";
+            var existing=new Hakedis.Storage.PaymentArchiveStore(shell.Outputs.DataRoot).ReadAll().SingleOrDefault(a=>a.Document.ModuleId==shell.Calculation.SelectedModule.Id && a.Document.Data.Year==shell.Calculation.Year && a.Document.Data.Month==shell.Calculation.Month);
+            if(existing is not null)
+            {
+                var choice=new PayrollComparisonWindow(existing,shell.Calculation.PreviewPayment()){Owner=this};
+                if(choice.ShowDialog()!=true)
+                {const string kept="Mevcut kayıtlı bordro korundu. Aktif çalışma kaydedilmedi; değişiklikler ekranda duruyor.";shell.Calculation.ShowError(kept);Inform(kept);return;}
+            }
+            shell.Calculation.CreatePayment(existing);
+            var message=existing is null?"İşlem başarılı. Hakediş oluşturuldu ve kaydedildi.":"Yeni bordro kaydedildi. Eski bordro aktif kayıttan kaldırılarak yenisiyle değiştirildi.";
             if(notify is not null)notify(message);else MessageBox.Show(this,message,"Hakediş",MessageBoxButton.OK,MessageBoxImage.Information);
+            shell.Outputs.FilterYear=shell.Calculation.Year;shell.Outputs.FilterMonth=shell.Calculation.Month;
             shell.Outputs.SelectedModule=shell.Outputs.Modules.Single(m=>m.Id==shell.Calculation.SelectedModule.Id);
             shell.Navigate("Outputs");
             shell.Outputs.Selected=shell.Outputs.Records.FirstOrDefault();

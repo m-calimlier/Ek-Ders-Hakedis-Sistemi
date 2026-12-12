@@ -8,7 +8,20 @@ Açılış/kapanış yedekleri aynı gün değişmeyen içerik için tekrarlanma
 TCMB biçimine göre son 16 karakterinde harf içeren TR banka hesapları saklanabilir;
 biçim kontrolü banka doğrulaması anlamına gelmez.
 
-## 1.0.19 — Kararlı Sürüm
+## 1.0.20 — Kararlı Sürüm
+
+- Ortaöğretim Ücretli Öğretmen modülü bağımsız hesaplama, dönem kayıtları ve SGK XML profiliyle etkinleştirildi. Altı modül kullanıma hazır.
+- Öğretmen düzenleme ve modül düzeltmelerinde kaydedilmemiş ders bilgileri korunur; çakışmalar ve kayıt kaybı kontrolleri güçlendirildi.
+- Geçmiş Öğretmen Havuzu, modül/yıl/TC filtreleri ve okul, modül, işe giriş tarihiyle yeniden görevlendirme eklendi.
+- Öğretmen Listesi ve Çıktı paneline Tümü seçenekli dönem filtreleri eklendi.
+- Mevcut bordro yerine yeni bordro kaydetmeden önce tutarlar ve önceki kayıt zamanı karşılaştırılır.
+- Düzenleyen Görevli imza seçeneği, pasif alanların belirginleştirilmesi ve 3×3 kurum bilgileri yerleşimi eklendi.
+- Bilgi kartları ortak lacivert/altın tasarıma ve sağda büyük saydam simgelere geçirildi; kurum plakası eklendi.
+- Kişisel bordro oluşturulduktan sonra çıktı klasörü açılır.
+- Doğrulama: 505 Release birim testi geçti; WPF kartları, imza, kasa, PDF/XML ve Ortaöğretim uçtan uca akışları kontrol edildi.
+- Windows kurulum ve taşınabilir paket kişisel kayıt, kasa, kurtarma anahtarı ve örnek veri içermez.
+
+## 1.0.19 sürümü
 
 - İşten ayrılan öğretmen ayrılış ayında listelenir. Sonraki aylarda dönem listesine alınmaz.
 - Öğretmen Listesi düzenleme kartındaki Kayıt Modülü seçicisi ilk kayıttaki modülü düzeltir. Öğretmen aynı kimlikle yeni modüle taşınır.

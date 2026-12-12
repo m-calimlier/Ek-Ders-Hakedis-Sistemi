@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using Hakedis.Contracts;
@@ -360,12 +360,10 @@ public sealed class PeriodWorkspace : INotifyPropertyChanged
         new TeacherDirectory(teacherPath,SelectedModule.Id).Delete(row.Teacher.Id);
         RefreshTeachers();Status="Öğretmen kaydı silindi. Geçmiş hakedişler korunur.";Notify();Saved?.Invoke(this);
     }
-    public void CreatePayment()
+    public PaymentSnapshot PreviewPayment()
     {
-        RequireNormal();if(!IsAvailable)throw new NotSupportedException("Seçilen modülün hesaplama çekirdeği henüz eklenmedi.");
-        if(BillingChoicesNeeded.Count>0)throw new InvalidOperationException("Görev geçişi olan kişi için önce bu ayın tek ödeme modülünü seçin.");
         var archiveStore=new PaymentArchiveStore(System.IO.Path.GetDirectoryName(teacherPath)!);
-        using var newPeriod=archiveStore.BeginNewPeriod(SelectedModule.Id,year,month);
+        RequireNormal();if(BillingChoicesNeeded.Count>0)throw new InvalidOperationException("Önce ödeme modülünü seçin.");
         new PayrollEditStore(teacherPath).Recover();
         if(Rows.Any(r=>r.Teacher!=r.SourceTeacher))throw new InvalidOperationException("Öğretmen değişiklikleri için önce Değişiklikleri kaydet düğmesini kullanın.");
         var rows=Rows.Where(r=>r.HasInput).ToArray();
@@ -384,7 +382,20 @@ public sealed class PeriodWorkspace : INotifyPropertyChanged
             "Eksik Gün Sayısı SGK girişi için yan bilgidir; parasal hakedişe etki etmez."+(warningCount>0?$" {warningCount} kayıtta SGK bilgisi kontrol edilmelidir.":""),PayrollCores.CalendarRuleVersion(SelectedModule.Id));
         snapshot=snapshot with {Details=new ReportDetailsStore(System.IO.Path.GetDirectoryName(teacherPath)!).Read(),Movement=archiveStore.Movement(SelectedModule.Id,year,month,snapshot.Rows)};
         PaymentArchiveStore.Validate(snapshot,SelectedModule.Id);
-        using var identityWrite=archiveStore.BeginIdentityWrite(snapshot);
+        return snapshot;
+    }
+    public void CreatePayment()=>CreatePayment(null);
+    public void CreatePayment(ArchivedPayment? replacement)
+    {
+        RequireNormal();if(!IsAvailable)throw new NotSupportedException("Seçilen modülün hesaplama çekirdeği henüz eklenmedi.");
+        if(BillingChoicesNeeded.Count>0)throw new InvalidOperationException("Görev geçişi olan kişi için önce bu ayın tek ödeme modülünü seçin.");
+        var archiveStore=new PaymentArchiveStore(System.IO.Path.GetDirectoryName(teacherPath)!);
+        if(replacement is not null && (replacement.Document.ModuleId!=SelectedModule.Id || replacement.Document.Data.Year!=year || replacement.Document.Data.Month!=month))throw new InvalidOperationException("Değiştirilecek bordronun dönemi uyuşmuyor.");
+        using var newPeriod=replacement is null?archiveStore.BeginNewPeriod(SelectedModule.Id,year,month):archiveStore.BeginReplacingPeriod(replacement);
+        var snapshot=PreviewPayment();var values=snapshot.Constants;
+        var rows=Rows.Where(r=>r.HasInput).ToArray();var inputs=snapshot.Rows.Select(r=>r.Input).ToArray();
+        var warningCount=rows.Count(r=>r.SgkError!="");var validTeachers=new TeacherDirectory(teacherPath,SelectedModule.Id).ReadForPeriod(year,month);
+        using var identityWrite=archiveStore.BeginIdentityWrite(snapshot,replacement?.Path);
         // Read first so a corrupted monthly file cannot be replaced by a new calculation.
         store.Update(SelectedModule.Id,year,month,current=>
         {
@@ -394,7 +405,8 @@ public sealed class PeriodWorkspace : INotifyPropertyChanged
             return new(year,month,values,current.Entries.Where(e=>inputs.All(i=>i.TeacherId!=e.TeacherId)).Concat(inputs).ToArray());
         });
         var path=System.IO.Path.Combine(store.Folder(SelectedModule.Id),$"hakediş-{year:D4}-{month:D2}-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.json");
-        new JsonDraftStore().Save(path,new DraftDocument<PaymentSnapshot>(1,SelectedModule.Id,PayrollCores.RuleVersion(SelectedModule.Id),DateTimeOffset.UtcNow,snapshot));
+        if(replacement is null)new JsonDraftStore().Save(path,new DraftDocument<PaymentSnapshot>(1,SelectedModule.Id,PayrollCores.RuleVersion(SelectedModule.Id),DateTimeOffset.UtcNow,snapshot));
+        else new JsonDraftStore().SaveChecked(replacement.Path,replacement.Document with {Data=snapshot,SavedAt=DateTimeOffset.UtcNow},replacement.Version);
         Status=$"{PeriodText} · {rows.Length} öğretmen için hakediş kaydı oluşturuldu."+
             (warningCount>0?$" {warningCount} kayıtta SGK yan bilgisi kontrol edilmelidir; hakediş tutarı bu bilgiden etkilenmez.":" SGK yan bilgileri de kaydedildi.");
         foreach(var row in rows){row.AcceptChanges(row.Read());RowChanged?.Invoke(this,row);}

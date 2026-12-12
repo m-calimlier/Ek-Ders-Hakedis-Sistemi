@@ -1,12 +1,12 @@
-using Hakedis.Contracts;
+﻿using Hakedis.Contracts;
 using Hakedis.TemelEgitim.Core;
 
 namespace Hakedis.Storage;
 
 public sealed class SgkXmlStore(string root)
 {
-    private static ModuleId Group(ModuleId module)=>module is ModuleId.HalkEgitimUstaOgretici or ModuleId.HalkEgitimEmekliUstaOgretici?module:ModuleId.TemelEgitim;
-    private string PathName(ModuleId module)=>Path.Combine(root,Group(module) switch {ModuleId.HalkEgitimUstaOgretici=>"SgkXml-UstaOgreticiler.json",ModuleId.HalkEgitimEmekliUstaOgretici=>"SgkXml-EmekliUstaOgreticiler.json",_=>"SgkXml-Ogretmenler.json"});
+    private static ModuleId Group(ModuleId module)=>module is ModuleId.HalkEgitimUstaOgretici or ModuleId.HalkEgitimEmekliUstaOgretici or ModuleId.Ortaogretim?module:ModuleId.TemelEgitim;
+    private string PathName(ModuleId module)=>Path.Combine(root,Group(module) switch {ModuleId.Ortaogretim=>"SgkXml-Ortaogretim.json",ModuleId.HalkEgitimUstaOgretici=>"SgkXml-UstaOgreticiler.json",ModuleId.HalkEgitimEmekliUstaOgretici=>"SgkXml-EmekliUstaOgreticiler.json",_=>"SgkXml-Ogretmenler.json"});
     public SgkXmlSettings Read(ModuleId module)
     {
         if(module==ModuleId.HalkEgitimEmekliUstaOgretici && !File.Exists(PathName(module)))

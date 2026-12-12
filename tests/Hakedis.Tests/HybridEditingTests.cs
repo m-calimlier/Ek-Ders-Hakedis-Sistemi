@@ -15,6 +15,92 @@ public sealed class HybridEditingTests : IDisposable
         {shell.Registration.Editor.FullName=name;shell.Registration.Editor.OccupationCode="2341.04";shell.SaveNewTeacher();}
         return shell;
     }
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Moving_start_date_out_of_period_preserves_unsaved_hours_and_catalog(bool registration)
+    {
+        var shell=Setup();
+        var row=shell.Calculation.Rows[0];
+        row.DayHours="40";
+        shell.Teachers.Selected=shell.Teachers.Records.Single(t=>t.Id==row.Teacher.Id);
+        var before=File.ReadAllBytes(Catalog);
+        if(registration)
+        {
+            shell.BeginListedTeacherEdit();
+            shell.Registration.Editor.StartDate=new(2026,10,1);
+            Assert.Throws<InvalidOperationException>(shell.SaveTeacherEdit);
+        }
+        else
+        {
+            shell.Teachers.Editor.StartDate=new(2026,10,1);
+            Assert.Throws<InvalidOperationException>(shell.SaveListedTeacherEdit);
+        }
+        Assert.Equal(before,File.ReadAllBytes(Catalog));
+        Assert.Contains(row,shell.Calculation.Rows);
+        Assert.Equal("40",row.DayHours);
+        Assert.True(row.HasChanges);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Saving_another_profile_field_preserves_pending_school_and_hours(bool registration)
+    {
+        var shell=Setup();
+        var row=shell.Calculation.Rows[0];
+        row.School="Bekleyen Okul";
+        row.DayHours="40";
+        shell.Teachers.Selected=shell.Teachers.Records.Single(t=>t.Id==row.Teacher.Id);
+        if(registration)
+        {
+            shell.BeginListedTeacherEdit();
+            shell.Registration.Editor.Iban="TR330006100519786457841326";
+            shell.SaveTeacherEdit();
+        }
+        else
+        {
+            shell.Teachers.Editor.Iban="TR330006100519786457841326";
+            shell.SaveListedTeacherEdit();
+        }
+        Assert.Equal("Bekleyen Okul",row.School);
+        Assert.Equal("TR330006100519786457841326",row.Iban);
+        Assert.Equal("40",row.DayHours);
+        Assert.True(row.HasChanges);
+        shell.Calculation.SaveHybridChanges();
+        var reopened=new ShellViewModel(Catalog);
+        var persisted=reopened.Calculation.Rows.Single(r=>r.Teacher.Id==row.Teacher.Id);
+        Assert.Equal("Bekleyen Okul",persisted.School);
+        Assert.Equal("TR330006100519786457841326",persisted.Iban);
+        Assert.Equal("40",persisted.DayHours);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Conflicting_school_edits_are_rejected_before_catalog_changes(bool registration)
+    {
+        var shell=Setup();
+        var row=shell.Calculation.Rows[0];
+        row.School="Tablodaki Okul";
+        shell.Teachers.Selected=shell.Teachers.Records.Single(t=>t.Id==row.Teacher.Id);
+        var before=File.ReadAllBytes(Catalog);
+        if(registration)
+        {
+            shell.BeginListedTeacherEdit();
+            shell.Registration.Editor.School="Karttaki Okul";
+            Assert.Throws<InvalidOperationException>(shell.SaveTeacherEdit);
+        }
+        else
+        {
+            shell.Teachers.Editor.School="Karttaki Okul";
+            Assert.Throws<InvalidOperationException>(shell.SaveListedTeacherEdit);
+        }
+        Assert.Equal(before,File.ReadAllBytes(Catalog));
+        Assert.Equal("Tablodaki Okul",row.School);
+        Assert.True(row.HasChanges);
+    }
+
     [Theory] [InlineData("null")] [InlineData("[]")]
     [InlineData("{\"SchemaVersion\":\"bozuk\"}")]
     [InlineData("{\"SchemaVersion\":3.5}")]

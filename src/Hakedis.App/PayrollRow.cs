@@ -35,12 +35,42 @@ public sealed class PayrollRow : INotifyPropertyChanged
     public DateTime? EndDate {get=>Teacher.EndDate;set=>EditTeacher(Teacher with {EndDate=value});}
     private void EditTeacher(TeacherRecord next)
     {if(next==Teacher)return;Teacher=next;Recalculate();Changed?.Invoke(this);}
-    public void RefreshTeacher(TeacherRecord saved,bool replacePreview=false)
+    public TeacherRecord MergeTeacher(TeacherRecord saved,TeacherRecord? editedFrom=null)
+    {
+        if(saved.Id!=Teacher.Id || saved.ModuleId!=Teacher.ModuleId)
+            throw new InvalidOperationException("Öğretmen uyuşmuyor.");
+        var initial=editedFrom??SourceTeacher;
+        T Merge<T>(T original,T draft,T incoming,T shown,string field)
+        {
+            var comparer=EqualityComparer<T>.Default;
+            if(!comparer.Equals(incoming,shown) && comparer.Equals(draft,shown))return incoming;
+            if(comparer.Equals(draft,original))return incoming;
+            if(comparer.Equals(incoming,original) || comparer.Equals(draft,incoming))return draft;
+            throw new InvalidOperationException($"{Teacher.FullName}: {field} iki ekranda farklı düzenlenmiş. Önce tablodaki değişikliği kaydedin veya geri alın, ardından öğretmen kartını yeniden açın.");
+        }
+        var names=Merge((SourceTeacher.FullName,SourceTeacher.GivenName,SourceTeacher.FamilyName),
+            (Teacher.FullName,Teacher.GivenName,Teacher.FamilyName),
+            (saved.FullName,saved.GivenName,saved.FamilyName),
+            (initial.FullName,initial.GivenName,initial.FamilyName),"Ad Soyad");
+        return saved with
+        {
+            FullName=names.FullName,GivenName=names.GivenName,FamilyName=names.FamilyName,
+            IdentityNumber=Merge(SourceTeacher.IdentityNumber,Teacher.IdentityNumber,saved.IdentityNumber,initial.IdentityNumber,"TC Kimlik"),
+            Iban=Merge(SourceTeacher.Iban,Teacher.Iban,saved.Iban,initial.Iban,"IBAN"),
+            School=Merge(SourceTeacher.School,Teacher.School,saved.School,initial.School,"Görev Yeri"),
+            OccupationCode=Merge(SourceTeacher.OccupationCode,Teacher.OccupationCode,saved.OccupationCode,initial.OccupationCode,"Meslek Kodu"),
+            StartDate=Merge(SourceTeacher.StartDate,Teacher.StartDate,saved.StartDate,initial.StartDate,"İşe Başlama Tarihi"),
+            EndDate=Merge(SourceTeacher.EndDate,Teacher.EndDate,saved.EndDate,initial.EndDate,"Ayrılış Tarihi"),
+            Assignments=Merge(SourceTeacher.Assignments,Teacher.Assignments,saved.Assignments,initial.Assignments,"Görev Geçmişi")
+        };
+    }
+    public void RefreshTeacher(TeacherRecord saved,bool replacePreview=false,TeacherRecord? editedFrom=null)
     {if(saved.Id!=Teacher.Id || saved.ModuleId!=Teacher.ModuleId)throw new InvalidOperationException("Öğretmen uyuşmuyor.");
         if(SourceTeacher!=saved || replacePreview)
         {
             var wasSplit=HasSchoolHourSplit;var total=DayHours;
-            Teacher=SourceTeacher=saved;
+            var merged=MergeTeacher(saved,editedFrom);
+            Teacher=merged;SourceTeacher=saved;
             if(!wasSplit && HasSchoolHourSplit && HasInput){previousSchoolHours=total;newSchoolHours="";}
             if(wasSplit && !HasSchoolHourSplit)day=total;
             Recalculate();

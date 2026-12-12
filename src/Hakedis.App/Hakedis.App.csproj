@@ -8,13 +8,14 @@
 
   <ItemGroup>
     <PackageReference Include="PDFsharp-WPF" Version="6.2.4" />
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
   </ItemGroup>
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AssemblyName>Ek Ders Hakediş Sistemi</AssemblyName>
     <RootNamespace>Hakedis.App</RootNamespace>
-    <Version>1.0.19</Version>
+    <Version>1.0.20</Version>
     <Title>Ek Ders Hakediş Sistemi</Title>
     <Product>Ek Ders Hakediş Sistemi</Product>
     <Description>Modüllerle ek ders hakedişi, bordro ve SGK çıktıları.</Description>

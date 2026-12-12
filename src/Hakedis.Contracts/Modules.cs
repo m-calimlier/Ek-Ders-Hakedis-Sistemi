@@ -1,4 +1,4 @@
-namespace Hakedis.Contracts;
+﻿namespace Hakedis.Contracts;
 
 public enum ModuleId { TemelEgitim, ImamHatipLisesi, Ortaogretim, MeslekiEgitim, HalkEgitimUstaOgretici, DinOgretimi, HalkEgitimEmekliUstaOgretici }
 
@@ -34,7 +34,7 @@ public sealed class ModuleRegistry
             ModuleId.TemelEgitim => "Temel Eğitim Ücretli Öğretmen",
             ModuleId.DinOgretimi => "Din Öğretimi Ücretli Öğretmen",
             ModuleId.ImamHatipLisesi => "İmam Hatip Lisesi",
-            ModuleId.Ortaogretim => "Ortaöğretim",
+            ModuleId.Ortaogretim => "Ortaöğretim Ücretli Öğretmen",
             ModuleId.MeslekiEgitim => "Mesleki Eğitim Merkezi Ücretli Öğretmen",
             ModuleId.HalkEgitimEmekliUstaOgretici => "Halk Eğitim Merkezi Emekli Usta Öğretici",
             _ => "Halk Eğitim Merkezi Usta Öğretici"

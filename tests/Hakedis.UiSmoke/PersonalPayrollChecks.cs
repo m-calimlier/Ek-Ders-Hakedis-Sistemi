@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -12,9 +12,11 @@ internal static class PersonalPayrollChecks
     {
         foreach(var card in cards)
         {
-            var symbols=Descendants<Image>(card).Select(i=>i.TransformToAncestor(card).TransformBounds(new Rect(0,0,i.ActualWidth,i.ActualHeight))).ToArray();
+            var icons=Descendants<Wpf.Ui.Controls.SymbolIcon>(card).ToArray();
+            var symbols=icons.Select(i=>i.TransformToAncestor(card).TransformBounds(new Rect(0,0,i.ActualWidth,i.ActualHeight))).ToArray();
             foreach(var text in Descendants<TextBlock>(card).Where(t=>t.Text.Contains(" TL",StringComparison.Ordinal) || t.Text.EndsWith(" saat",StringComparison.Ordinal)))
             {
+                if(icons.Any(icon=>text.IsDescendantOf(icon)))continue;
                 var bounds=text.TransformToAncestor(card).TransformBounds(new Rect(0,0,text.ActualWidth,text.ActualHeight));
                 if(symbols.Any(symbol=>symbol.IntersectsWith(bounds)))throw new InvalidOperationException("Kart tutarı simgeyle çakışıyor.");
                 if(bounds.Left<0 || bounds.Right>card.ActualWidth+1 || bounds.Bottom>card.ActualHeight+1)throw new InvalidOperationException("Kart tutarı dışarı taşıyor.");
@@ -25,7 +27,7 @@ internal static class PersonalPayrollChecks
     {
         var primary=(StackPanel?)window.FindName("PrimaryNavigation");var secondary=(StackPanel?)window.FindName("SecondaryNavigation");
         if(primary is null || secondary is null)throw new InvalidOperationException("Sol menü iki gruba ayrılmadı.");
-        if(!secondary.Children.OfType<Button>().Select(b=>b.Name).SequenceEqual(new[]{"NavPersonal","NavConstants","NavVault","NavSettings"}))throw new InvalidOperationException("Alt grup Kişisel Bordro / Dönem Sabitleri / Şifre Kasası / Ayarlar değil.");
+        if(!secondary.Children.OfType<Button>().Select(b=>b.Name).SequenceEqual(new[]{"NavPool","NavPersonal","NavConstants","NavVault","NavSettings"}))throw new InvalidOperationException("Alt grup Kişisel Bordro / Dönem Sabitleri / Şifre Kasası / Ayarlar değil.");
         if(primary.Children.OfType<Button>().Any(b=>b.Tag as string is "Personal" or "Constants"))throw new InvalidOperationException("Alt grup düğmeleri üstte kaldı.");
         if(((TextBlock)window.FindName("SignatureAuthor")).Text!="Created by Murat ÇALIMLIER")throw new InvalidOperationException("İmza eklenmedi.");
         foreach(var width in new[]{1366,1040})
@@ -55,9 +57,11 @@ internal static class PersonalPayrollChecks
         if(create.IsEnabled || folder.IsEnabled)throw new InvalidOperationException("Seçim/PDF öncesi düğmeler açık.");
         grid.SelectedItem=teacher;window.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
         if(!create.IsEnabled || folder.IsEnabled)throw new InvalidOperationException("Öğretmen seçimi düğmelere yansımadı.");
+        var automaticFoldersBefore=openedFolders.Count;
         create.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));window.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
         var pdf=personal.LastOutputPath;
         if(!File.Exists(pdf) || !folder.IsEnabled)throw new InvalidOperationException("Kişisel PDF oluşmadı: "+personal.Status);
+        if(openedFolders.Count!=automaticFoldersBefore+1 || openedFolders.Last()!=Path.GetDirectoryName(pdf))throw new InvalidOperationException("Kişisel bordro sonrası klasör otomatik açılmadı.");
         if(pdf.Length>=250)throw new InvalidOperationException("Test çıktısının yolu eski Windows araçları için gereksiz uzun.");
         if(Directory.GetFiles(Path.GetDirectoryName(pdf)!,"*.pdf").Length!=1)throw new InvalidOperationException("Kişisel çıktı birden fazla PDF içeriyor.");
         var foldersBefore=openedFolders.Count;

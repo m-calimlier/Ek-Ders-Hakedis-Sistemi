@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Hakedis.App;
 using Hakedis.Contracts;
 using Hakedis.Storage;
@@ -33,7 +33,9 @@ public sealed class DinOgretimiTests : IDisposable
         Assert.True(PayrollCores.Catalog.Single(m=>m.Id==ModuleId.DinOgretimi).IsAvailable);
         Assert.Equal("Din Öğretimi Ücretli Öğretmen",PayrollCores.Catalog.Single(m=>m.Id==ModuleId.DinOgretimi).Name);
         Assert.NotEqual(PayrollCores.RuleVersion(ModuleId.TemelEgitim),PayrollCores.RuleVersion(ModuleId.DinOgretimi));
-        Assert.Throws<NotSupportedException>(()=>PayrollCores.RuleVersion(ModuleId.Ortaogretim));
+        Assert.True(PayrollCores.IsAvailable(ModuleId.Ortaogretim));
+        Assert.NotEqual(PayrollCores.RuleVersion(ModuleId.TemelEgitim),PayrollCores.RuleVersion(ModuleId.Ortaogretim));
+        Assert.Throws<NotSupportedException>(()=>PayrollCores.RuleVersion(ModuleId.ImamHatipLisesi));
     }
     private ShellViewModel Setup()
     {

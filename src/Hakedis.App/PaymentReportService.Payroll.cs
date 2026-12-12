@@ -1,4 +1,4 @@
-using Hakedis.Contracts;
+﻿using Hakedis.Contracts;
 using Hakedis.TemelEgitim.Core;
 
 namespace Hakedis.App;
@@ -75,7 +75,7 @@ public sealed partial class PaymentReportService
                 y+=4;
             }
             Text("Bordroda yazılı alacaklar kayıtlara uygundur.",7);
-            var signatures=new[]{("Gerçekleştirme Görevlisi",details.PreparedBy,details.PreparedTitle),("Harcama Yetkilisi",details.AuthorizedBy,details.AuthorizedTitle)};
+            var signatures=details.Signatures();
             var signatureLines=signatures.Select(s=>Wrap($"{s.Item1}\n{date.LocalDateTime:dd.MM.yyyy}\n{s.Item2}\n{s.Item3}",available/2-6,8,false)).ToArray();
             var signatureHeight=signatureLines.Max(l=>l.Length)*8*1.22+4;
             if(y+signatureHeight>height-margin)continue;

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
@@ -19,6 +19,18 @@ internal static class Program
         var app = new Application {ShutdownMode=ShutdownMode.OnExplicitShutdown};
         foreach(var theme in new[]{"Oehs","Workspace","PaymentCards","Vault"})
             app.Resources.MergedDictionaries.Add(new ResourceDictionary {Source=new Uri($"/Ek Ders Hakediş Sistemi;component/Themes/{theme}.xaml",UriKind.Relative)});
+        if(args.Length==2 && args[1]=="--verify-ortaogretim")
+        {OrtaogretimChecks.Run(output,Capture);return listener.Errors.Count==0?0:1;}
+        if(args.Length==2 && args[1]=="--verify-information-cards")
+        {InformationCardChecks.Run(output,Capture);NewWorkflowChecks.Run(output,Capture);return listener.Errors.Count==0?0:1;}
+        if(args.Length==2 && args[1]=="--gold-card-proposals")
+        {SculptedGoldCardProposals.Render(output,Capture);return 0;}
+        if(args.Length==2 && args[1]=="--new-workflows")
+        {SignatureChecks.Run(output,Capture);NewWorkflowChecks.Run(output,Capture);CardStyleProposals.Render(output,Capture);return listener.Errors.Count==0?0:1;}
+        if(args.Length==2 && args[1]=="--card-style-proposals")
+        {CardStyleProposals.Render(output,Capture);return 0;}
+        if(args.Length==2 && args[1]=="--verify-signatures")
+        {SignatureChecks.Run(output,Capture);return listener.Errors.Count==0?0:1;}
         if(args.Length==2 && args[1]=="--example-cards")
         {
             var root=Path.Combine(output,Guid.NewGuid().ToString("N"));
@@ -423,12 +435,14 @@ internal static class Program
         HalkEgitimChecks.Run(output,Capture);
         RetiredHalkChecks.Run(output,Capture);
         MeslekiEgitimChecks.Run(output,Capture);
+        OrtaogretimChecks.Run(output,Capture);
         LayoutSettingsChecks.Run(output,Capture);
         SaveNotificationChecks.Run(output);
         SchoolHistoryChecks.Run(output,Capture);
         TransferHoursChecks.Run(output,Capture);
         OutputEntryChecks.Run(output,Capture);
         SingleRowReportChecks.Run(output,Capture);
+        SignatureChecks.Run(output,Capture);
         VaultChecks.Run(output);
         if (listener.Errors.Count > 0) { foreach (var message in listener.Errors) Console.Error.WriteLine(message); return 1; }
         Console.WriteLine($"12 WPF panel görüntüsü, eşit yedi çıktı düğmesi, onaylı silme ve tek kayıtla düzenleme, SGK XML ekranı/onayı/şema testi, ortak sabit kilidi, yan yana öğretmen kartları, arşiv iptali, üç PDF ve çok sayfalı yazıcı işi doğrulandı; binding hatası yok. {output}"); return 0;

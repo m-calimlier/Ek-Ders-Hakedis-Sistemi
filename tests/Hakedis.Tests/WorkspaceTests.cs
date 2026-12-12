@@ -1,4 +1,4 @@
-using Hakedis.App;
+﻿using Hakedis.App;
 using Hakedis.Contracts;
 
 namespace Hakedis.Tests;
@@ -7,12 +7,12 @@ public class WorkspaceTests
 {
     private static WorkspaceViewModel Example() => new() { Person = "Örnek Öğretmen", DayHours = "117" };
     [Fact]
-    public void Selecting_a_future_module_clears_results_and_blocks_calculation()
+    public void Selecting_ortaogretim_clears_previous_results_then_uses_its_own_core()
     {
         var model = Example(); model.Calculate(); Assert.NotEqual("—", model.NetText);
         model.SelectedModule = model.Modules.Single(m => m.Id == ModuleId.Ortaogretim);
-        Assert.False(model.IsAvailable); Assert.Equal("—", model.NetText); Assert.Empty(model.Details);
-        Assert.Throws<NotSupportedException>(model.Calculate);
+        Assert.True(model.IsAvailable); Assert.Equal("—", model.NetText); Assert.Empty(model.Details);
+        model.Calculate();Assert.NotEqual("—",model.NetText);
     }
     [Fact]
     public void Changing_inputs_clears_previous_results()

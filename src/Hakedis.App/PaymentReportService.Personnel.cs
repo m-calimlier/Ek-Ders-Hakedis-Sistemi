@@ -1,4 +1,4 @@
-using Hakedis.Contracts;
+﻿using Hakedis.Contracts;
 using Hakedis.TemelEgitim.Core;
 
 namespace Hakedis.App;
@@ -48,7 +48,7 @@ public sealed partial class PaymentReportService
         string[] headers=["Sıra N","Memurun Adı Soyadı","Geçen Aylarda\nKullandığı Hastalık\nizin süresi","Bu Ay Kullandığı\nHastalık İzni Süresi","Toplam Hastalık\nizni süresi"];
         for(var c=0;c<5;c++)Cell(xs[c],252,xs[c+1]-xs[c],31,headers[c],7.5);
         for(var row=0;row<6;row++)for(var c=0;c<5;c++)Cell(xs[c],283+row*12.4,xs[c+1]-xs[c],12.4,"",8);
-        var signatures=new[]{("Gerçekleştirme Görevlisi",details.PreparedBy,details.PreparedTitle),("Harcama Yetkilisi",details.AuthorizedBy,details.AuthorizedTitle)};
+        var signatures=details.Signatures();
         for(var i=0;i<2;i++)
         {
             var lines=new[]{signatures[i].Item1,saved.LocalDateTime.ToString("dd.MM.yyyy"),signatures[i].Item2,signatures[i].Item3};

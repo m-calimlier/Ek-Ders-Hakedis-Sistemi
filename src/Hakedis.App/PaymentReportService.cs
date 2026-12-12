@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -55,7 +55,7 @@ public sealed partial class PaymentReportService
         var details=record.Document.Data.Details;
         if(details is null || string.IsNullOrWhiteSpace(details.Institution))details=fallback;
         if(string.IsNullOrWhiteSpace(details.Institution) || string.IsNullOrWhiteSpace(details.Bank) ||
-           string.IsNullOrWhiteSpace(details.PreparedBy) || string.IsNullOrWhiteSpace(details.AuthorizedBy))
+           string.IsNullOrWhiteSpace(details.PreparedBy) || string.IsNullOrWhiteSpace(details.UseArrangingOfficer?details.ArrangingBy:details.AuthorizedBy))
             throw new ArgumentException("Önce Kurum ve İmza Bilgileri panelindeki kurum, banka ve imzacı bilgilerini doldurun ve kaydedin.");
         return details;
     }
@@ -249,7 +249,7 @@ public sealed partial class PaymentReportService
             y+=12;
         }
         foreach(var note in report.Notes)AddText(note,8);
-        var signatures=new[]{("Gerçekleştirme Görevlisi",details.PreparedBy,details.PreparedTitle),("Harcama Yetkilisi",details.AuthorizedBy,details.AuthorizedTitle)}.ToList();
+        var signatures=details.Signatures().ToList();
         if(report.FileName=="Banka Listesi.pdf")signatures.Add(("SAYMAN",details.Treasurer,""));
         var sw=(width-2*margin)/signatures.Count;
         var signatureLines=signatures.Select(sig=>Wrap($"{sig.Item1}\n{savedAt.LocalDateTime:dd.MM.yyyy}\n\n{sig.Item2}\n{sig.Item3}",sw-8,9,false)).ToArray();

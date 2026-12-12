@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Xml.Linq;
 using Hakedis.Contracts;
@@ -99,13 +99,15 @@ public sealed class SgkXmlTests
         editor.People.Single().GivenName="ALİ";editor.People.Single().FamilyName="VELİ ÖZTÜRK";
         Assert.Equal("VELİ ÖZTÜRK",editor.Settings().Names.Single().FamilyName);
     }
-    [Fact] public void Teacher_modules_share_workplace_but_master_instructor_profile_is_separate()
+    [Fact] public void Grouped_teacher_profiles_share_workplace_while_ortaogretim_and_master_instructor_are_separate()
     {
         var root=Path.Combine(Path.GetTempPath(),"HakedisTests",Guid.NewGuid().ToString("N"));
         try
         {
             var store=new Hakedis.Storage.SgkXmlStore(root);store.Save(ModuleId.TemelEgitim,new(Workplace,[]));
-            Assert.Equal(Workplace,store.Read(ModuleId.Ortaogretim).Workplace);
+            Assert.Equal(Workplace,store.Read(ModuleId.DinOgretimi).Workplace);
+            Assert.Equal(Workplace,store.Read(ModuleId.MeslekiEgitim).Workplace);
+            Assert.Empty(store.Read(ModuleId.Ortaogretim).Workplace.RegistrationNumber);
             Assert.Equal("",store.Read(ModuleId.HalkEgitimUstaOgretici).Workplace.RegistrationNumber);
             Assert.Throws<ArgumentException>(()=>Hakedis.Storage.SgkXmlStore.Export(root,ModuleId.TemelEgitim,Snapshot(),Workplace with {Address=""},[Person]));
             Assert.Empty(Directory.GetFiles(root,"*.xml",SearchOption.AllDirectories));

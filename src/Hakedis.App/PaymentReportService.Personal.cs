@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using Hakedis.Contracts;
 using Hakedis.Storage;
 using Hakedis.TemelEgitim.Core;
@@ -86,7 +86,7 @@ public sealed partial class PaymentReportService
         var information=sgk is null?"SGK yan bilgisi: "+sgkError:
             $"{ExcelHeadings.BildirimG2}: {sgk.PremiumDays}     {ExcelHeadings.BildirimH2}: {sgk.MissingDays}";
         Cell(left,638,width,34,information+"\nSGK gün bilgileri parasal hakediş tutarını etkilemez.",8,border:false);
-        var signatures=new[]{("Gerçekleştirme Görevlisi",details.PreparedBy,details.PreparedTitle),("Harcama Yetkilisi",details.AuthorizedBy,details.AuthorizedTitle)};
+        var signatures=details.Signatures();
         for(var i=0;i<2;i++)
         {
             var lines=new[]{signatures[i].Item1,signatures[i].Item2,signatures[i].Item3};

@@ -1,8 +1,9 @@
-using Hakedis.Contracts;
+﻿using Hakedis.Contracts;
 using Hakedis.DinOgretimi.Core;
 using Hakedis.HalkEgitim.Core;
 using Hakedis.EmekliHalkEgitim.Core;
 using Hakedis.MeslekiEgitim.Core;
+using Hakedis.Ortaogretim.Core;
 using Hakedis.TemelEgitim.Core;
 
 namespace Hakedis.Storage;
@@ -11,12 +12,13 @@ namespace Hakedis.Storage;
 // Formüller burada bulunmaz. Her modül yalnız kendi hesaplama çekirdeğine yönlendirilir.
 public static class PayrollCores
 {
-    public static ModuleRegistry Registry {get;}=new([new TeacherPayrollModule(),new DinOgretimiPayrollModule(),new HalkEgitimPayrollModule(),new EmekliHalkEgitimPayrollModule(),new MeslekiEgitimPayrollModule()]);
+    public static ModuleRegistry Registry {get;}=new([new TeacherPayrollModule(),new DinOgretimiPayrollModule(),new HalkEgitimPayrollModule(),new EmekliHalkEgitimPayrollModule(),new MeslekiEgitimPayrollModule(),new OrtaogretimPayrollModule()]);
     public static IReadOnlyList<ModuleDescriptor> Catalog=>Registry.Catalog;
     public static bool IsAvailable(ModuleId id)=>Catalog.Any(m=>m.Id==id && m.IsAvailable);
     public static string RuleVersion(ModuleId id)=>id switch
     {
         ModuleId.TemelEgitim=>Registry.Resolve<TeacherPayrollModule>(id).RuleVersion,
+        ModuleId.Ortaogretim=>Registry.Resolve<OrtaogretimPayrollModule>(id).RuleVersion,
         ModuleId.DinOgretimi=>Registry.Resolve<DinOgretimiPayrollModule>(id).RuleVersion,
         ModuleId.HalkEgitimUstaOgretici=>Registry.Resolve<HalkEgitimPayrollModule>(id).RuleVersion,
         ModuleId.HalkEgitimEmekliUstaOgretici=>Registry.Resolve<EmekliHalkEgitimPayrollModule>(id).RuleVersion,
@@ -26,6 +28,7 @@ public static class PayrollCores
     public static string CalendarRuleVersion(ModuleId id)=>id switch
     {
         ModuleId.TemelEgitim=>TeacherCalendar.RuleVersion,
+        ModuleId.Ortaogretim=>OrtaogretimCalendar.RuleVersion,
         ModuleId.DinOgretimi=>DinOgretimiCalendar.RuleVersion,
         ModuleId.HalkEgitimUstaOgretici=>HalkEgitimCalendar.RuleVersion,
         ModuleId.HalkEgitimEmekliUstaOgretici=>EmekliHalkEgitimCalendar.RuleVersion,
@@ -35,6 +38,13 @@ public static class PayrollCores
     public static TeacherResult Calculate(ModuleId id,TeacherInput input,TeacherParameters p)
     {
         if(id==ModuleId.TemelEgitim)return Registry.Resolve<TeacherPayrollModule>(id).Calculate(input,p);
+        if(id==ModuleId.Ortaogretim)
+        {
+            var o=Registry.Resolve<OrtaogretimPayrollModule>(id).Calculate(new(input.DayHours,input.DykHours,input.Garnishment),
+                new(p.Coefficient,p.Indicator,p.DykMultiplier,p.EmployeeRate,p.EmployerRate,p.IncomeRate,p.StampRate,p.IncomeExemptBase,p.StampExemptBase));
+            return new(o.DayRate,o.DykRate,o.DayGross,o.DykGross,o.Gross,o.PremiumDays,o.EmployeePremium,o.EmployerPremium,
+                o.Accrual,o.IncomeBase,o.IncomeTax,o.StampTax,o.Garnishment,o.Deductions,o.Net);
+        }
         if(id==ModuleId.MeslekiEgitim)
         {
             var m=Registry.Resolve<MeslekiEgitimPayrollModule>(id).Calculate(new(input.DayHours,input.DykHours,input.Garnishment),
@@ -65,6 +75,11 @@ public static class PayrollCores
     public static CalendarResult Calendar(ModuleId id,int year,int month,DateTime? start,DateTime? end,decimal day,decimal dyk)
     {
         if(id==ModuleId.TemelEgitim)return TeacherCalendar.CalculateMonth(year,month,start,end,day,dyk);
+        if(id==ModuleId.Ortaogretim)
+        {
+            var o=OrtaogretimCalendar.CalculateMonth(year,month,start,end,day,dyk);
+            return new(o.CalendarDays,o.PremiumDays,o.MissingDays);
+        }
         if(id==ModuleId.MeslekiEgitim)
         {
             var m=MeslekiEgitimCalendar.CalculateMonth(year,month,start,end,day,dyk);
