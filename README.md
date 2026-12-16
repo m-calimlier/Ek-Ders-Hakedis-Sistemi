@@ -8,7 +8,17 @@ Açılış/kapanış yedekleri aynı gün değişmeyen içerik için tekrarlanma
 TCMB biçimine göre son 16 karakterinde harf içeren TR banka hesapları saklanabilir;
 biçim kontrolü banka doğrulaması anlamına gelmez.
 
-## 1.0.20 — Kararlı Sürüm
+## 1.0.21 — Kararlı Sürüm
+
+- Program tam ekran açılır; üst çubukta güncel sürüm kartı gösterilir.
+- Öğretmen Listesi filtreleri hizalandı; Çıktı panelinde modül, ay ve yıl tek satırda gösterilir.
+- Hakediş Detayı kartları 3×2 düzenine alındı ve yüzde 10 yükseltildi; hesaplama kuralı alt açıklaması kaldırıldı.
+- Öğretmen Listesi > Detay panelinde filtrelenen öğretmenlerin adı, soyadı, TC, okulu ve işe giriş/çıkış tarihleri ortalanmış hibrit tablo görünümünde listelenir.
+- Öğretmen detayları konum sorulmadan PDF olarak `Masaüstü/Ek Ders Hakediş Sistemi/Çıktılar/Öğretmen Detayları` altında kaydedilir; kayıt klasörü açılır. Kısa tarih/saat adları ve tekrar kayıtlarda numaralı ek kullanılır.
+- Kurulum ve taşınabilir paket deneme öğretmeni, hakediş kaydı veya kişisel veri içermez. Mevcut kullanıcı kayıtları güncellemede korunur.
+- Doğrulama: 505 Release birim testi geçti; tam ekran açılışı, 24 deneme öğretmeniyle arayüz, çok sayfalı PDF, otomatik klasör açılışı ve tekrar kayıt kontrolleri doğrulandı.
+
+## 1.0.20 sürümü
 
 - Ortaöğretim Ücretli Öğretmen modülü bağımsız hesaplama, dönem kayıtları ve SGK XML profiliyle etkinleştirildi. Altı modül kullanıma hazır.
 - Öğretmen düzenleme ve modül düzeltmelerinde kaydedilmemiş ders bilgileri korunur; çakışmalar ve kayıt kaybı kontrolleri güçlendirildi.

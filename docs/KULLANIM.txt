@@ -29,8 +29,9 @@ banka sahibi veya kontrol toplamı teyidi anlamına gelmez.
 AYARLAR
 Diğer İşlemler grubunun sonundaki Ayarlar düğmesini açın.
 1280×720, 1366×768 veya 1920×1080 pencere boyutunu seçip Uygula'ya basın.
-Seçim kaydedilir; bir sonraki açılışta da kullanılır. Pencere, ekran ölçeği
-ve görev çubuğu için ayrılan alan dikkate alınarak ekranınıza sığdırılır.
+Program her açılışta tam ekran başlar. Bu oturumda pencere boyutunu değiştirmek
+için boyut seçip Uygula düğmesini kullanabilirsiniz. Üst çubuktaki Sürüm kartı
+kurulu programın sürümünü gösterir.
 
 VERİ GİRİŞİ
 Temel Eğitim Ücretli Öğretmen ve Din Öğretimi Ücretli Öğretmen modülleri kendi hesaplama çekirdekleriyle açıktır.
@@ -264,3 +265,12 @@ IBAN kontrol sütunu bu tabloda gösterilmez; IBAN doğrulaması devam eder.
 Kurum geçişinde, aynı ödeme dönemindeki uygun modüller arasında önceki
 ve yeni kurum gündüz saatleri önizlemeye birlikte yansır. Hedef modülün
 öğretmen bilgisi ve kayıt sürümü korunur; önizleme çift ödeme oluşturmaz.
+
+ÖĞRETMEN DETAYLARI PDF
+Öğretmen Listesi panelindeki Detay düğmesi, listede uygulanan modül ve dönem
+filtrelerindeki öğretmenleri gösterir. Ad, soyad, TC, okul, işe başlama ve
+ayrılış tarihleri ortalanmış tabloda yer alır. Kaydet düğmesi konum sormaz.
+PDF, Masaüstü/Ek Ders Hakediş Sistemi/Çıktılar/Öğretmen Detayları altında
+modül adına ait klasöre kaydedilir ve kayıt klasörü açılır. Örnek kayıt
+klasörü: 16.12.2026 - 22.41. Aynı dakikada tekrar kayıt: (2), (3) eki.
+Dağıtım paketi deneme öğretmeni veya örnek hakediş içermez.

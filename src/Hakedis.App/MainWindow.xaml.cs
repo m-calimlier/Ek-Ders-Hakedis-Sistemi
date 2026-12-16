@@ -5,6 +5,7 @@ namespace Hakedis.App;
 
 public partial class MainWindow : Window
 {
+    public static string ProgramVersion => "v" + typeof(MainWindow).Assembly.GetName().Version!.ToString(3);
     private readonly ShellViewModel shell;
     private readonly Action<string>? notify;
     private readonly Func<string,string,bool>? confirmation;
@@ -25,6 +26,7 @@ public partial class MainWindow : Window
     {
         base.OnSourceInitialized(e);
         ApplyWindowPreference();
+        WindowState=WindowState.Maximized;
     }
     private void ApplyWindowPreference()
     {
@@ -75,6 +77,13 @@ public partial class MainWindow : Window
     private void SaveTeacher_Click(object sender, RoutedEventArgs e) => RunTeacher(()=>{shell.SaveListedTeacherEdit();Inform(shell.Teachers.Status);});
     private void EditListedTeacher_Click(object sender,RoutedEventArgs e)
         => RunTeacher(()=>{shell.BeginListedTeacherEdit();TeacherEntryScroll.ScrollToTop();});
+    private void TeacherDetails_Click(object sender,RoutedEventArgs e)
+    {
+        var teachers=shell.Teachers;
+        var title=teachers.FilterModule.Name;
+        var folder=Hakedis.Storage.ApplicationPaths.Default.OutputDirectory;
+        new TeacherDetailsWindow(teachers.Records.ToArray(),title,folder,openFolder){Owner=this}.ShowDialog();
+    }
     private void UseTeacher_Click(object sender, RoutedEventArgs e) => RunTeacher(shell.UseSelectedTeacher);
     private void DeleteTeacher_Click(object sender, RoutedEventArgs e)
     {
